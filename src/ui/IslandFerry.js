@@ -123,9 +123,17 @@ export class IslandFerry {
     this.button.hidden = !dock
     if (dock && dock !== this.lastBoarded) this.open(dock)
     if (!dock) {
-      this.lastBoarded = null
       const vehicle = this.game.vehicle
       const at = vehicle.body.translation()
+      // A tyre crossing a seam or brushing a rail can briefly take the car
+      // outside the boarding limits. Rearm only after it has left the vessel.
+      if (this.lastBoarded) {
+        const {along, side} = deckOffset(this.lastBoarded, at)
+        const radius = Math.hypot(vehicle.size.length, vehicle.size.width) / 2
+        if (Math.abs(along) <= DECK_LENGTH / 2 + radius &&
+            Math.abs(side) <= DECK_WIDTH / 2 + radius) return false
+        this.lastBoarded = null
+      }
       const approaching = !this.selector.open && vehicle.kind !== 'monorail' &&
         this.docks.some(d => {
           const {side, along} = deckOffset(d, at)

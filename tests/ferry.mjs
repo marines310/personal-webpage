@@ -67,6 +67,12 @@ for (const origin of ferry.docks) {
     assert.ok(aboard(origin, vehicle.body.translation(), vehicle.heading, vehicle.size))
     assert.equal(ferry.routes.length, 5)
     ferry.close()
+    // A brief bounce must not re-arm the dialog and swallow the throttle
+    // while still over the deck, even if the chassis goes above boarding height.
+    const parked = vehicle.body.translation()
+    vehicle.placeAt(parked.x, 1.1, parked.z, vehicle.heading)
+    ferry.update(dt)
+    vehicle.placeAt(parked.x, parked.y, parked.z, vehicle.heading)
     driveFrame()
     assert.ok(!ferry.picking, 'cancel allows driving off')
     if (index % 2) pad({ferry: true})
