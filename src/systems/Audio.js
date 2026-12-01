@@ -305,6 +305,34 @@ export class Audio {
     source.stop(now + 0.45)
   }
 
+  /** A brief two-tone horn, respecting the site's sound and volume settings. */
+  horn() {
+    if (!this.ctx || !this.enabled) return
+    const ctx = this.ctx
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+    this.quietFor = 0
+    const now = ctx.currentTime
+    const env = ctx.createGain()
+    env.gain.setValueAtTime(0, now)
+    env.gain.linearRampToValueAtTime(0.12, now + 0.015)
+    env.gain.setValueAtTime(0.12, now + 0.18)
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.32)
+    env.connect(this.master)
+    let remaining = 2
+    for (const hz of [350, 440]) {
+      const osc = ctx.createOscillator()
+      osc.type = 'sawtooth'
+      osc.frequency.value = hz
+      osc.connect(env)
+      osc.onended = () => {
+        osc.disconnect()
+        if (--remaining === 0) env.disconnect()
+      }
+      osc.start(now)
+      osc.stop(now + 0.34)
+    }
+  }
+
   /** A single short click, built and thrown away. */
   click(gain) {
     const ctx = this.ctx

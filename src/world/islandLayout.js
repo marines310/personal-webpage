@@ -5109,6 +5109,26 @@ function oncomingClear(me, snapshot) {
   return true
 }
 
+/** Alert the closest same-direction driver ahead. No position or speed is forced. */
+export function honkAtTraffic(network, vehicles, player) {
+  if (!player || !Number.isFinite(player.heading)) return null
+  const fx = Math.sin(player.heading), fz = Math.cos(player.heading)
+  let target = null, nearest = 28
+  for (const v of vehicles) {
+    if (v.parking || v.dwell > 0) continue
+    const at = trafficPosition(network, v)
+    const dx = at.x - player.x, dz = at.z - player.z
+    const ahead = dx * fx + dz * fz
+    const side = Math.abs(dx * fz - dz * fx)
+    if (ahead <= 0 || ahead >= nearest || side > 3.5) continue
+    if (Math.cos(at.heading - player.heading) < 0.5) continue
+    target = v
+    nearest = ahead
+  }
+  if (target) target.hornFor = 3
+  return target
+}
+
 export function stepTraffic(network, vehicles, delta, elapsed, player = null,
                             incident = null) {
   const lanes = network.lanes
@@ -5309,6 +5329,7 @@ export function stepTraffic(network, vehicles, delta, elapsed, player = null,
   // where it was when it got hit. See impacts.js for the spring.
   for (const v of vehicles) {
     if (v.knock) v.knock = stepKnock(v.knock, delta)
+    if (v.hornFor > 0) v.hornFor = Math.max(0, v.hornFor - delta)
   }
 
   const snapshot = vehicles.map(v => ({ v, ...trafficPosition(network, v) }))
@@ -5623,7 +5644,7 @@ export function stepTraffic(network, vehicles, delta, elapsed, player = null,
       // way. The two-dimensional veto below still prevents it hitting
       // anything, so the worst this can do is make it nose forward - and it
       // means no rule added here can ever leave something stuck for good.
-      if (v.stopped > TRAFFIC_PATIENCE) continue
+      if (v.stopped > TRAFFIC_PATIENCE || v.hornFor > 0) continue
 
       // NOBODY GIVES WAY TO A RED LIGHT.
       //
@@ -5756,7 +5777,7 @@ export function stepTraffic(network, vehicles, delta, elapsed, player = null,
       // blocked by it. Nine vehicles ended up in one such knot for 232 of the
       // 300 seconds. Positive sidestep is kerbward, the same direction the
       // lane is already offset, so a swerve can only ever use the shoulder.
-      let swerves = (v.blockedFor || 0) > SWERVE_AFTER
+      let swerves = (v.blockedFor || 0) > SWERVE_AFTER || v.hornFor > 0
         ? [0, v.sidestep || 0, 0.9, 1.6, 2.2]
         : [v.sidestep || 0, 0]
 

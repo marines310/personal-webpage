@@ -191,15 +191,22 @@
          is; UI.updatePad() writes the name of whatever turned up. -->
     <div id="pad-notice" class="hidden" role="status" aria-live="polite"></div>
 
-    <!-- Controls hint. These four lines are the KEYBOARD's; when a controller
-         is the thing being used, UI.updatePad() swaps in that pad's own four
-         from gamepad.js and puts these back when a key is pressed. -->
-    <div id="controls-hint">
-      <p>WASD or Arrow Keys to drive</p>
-      <p>SHIFT to boost &middot; SPACE to brake</p>
-      <p>Drag to look &middot; scroll to zoom &middot; C to re-centre</p>
-      <p>&#44; and &#46; to indicate &middot; <b>M</b> for sound</p>
-    </div>
+    <!-- The guide choice never changes which input devices work. -->
+    <section id="controls-guide" aria-label="Command guide">
+      <div id="command-choices" class="command-choices" role="group" aria-label="Choose commands to display">
+        <button type="button" data-commands="stadia" aria-pressed="false" aria-controls="controls-hint">Stadia controller commands</button>
+        <button type="button" data-commands="keyboard" aria-pressed="true" aria-controls="controls-hint">Keyboard Commands</button>
+      </div>
+      <div id="controls-hint" aria-live="polite">
+        <p>W / S or ↑ / ↓ forward / reverse · A / D or ← / → steer</p>
+        <p>SHIFT boost · SPACE brake · H horn · , / . signals</p>
+        <p>Drag or Q / E / R / F to look · scroll or Z / X to zoom</p>
+        <p>C re-centre · V save view · M sound on / off</p>
+        <p>G donut · T front up / Y rear up (monster truck)</p>
+        <p>Double-tap Backspace for garage · ← / → choose · Enter select</p>
+      </div>
+      <button id="controls-toggle" type="button" aria-expanded="true" aria-controls="command-choices controls-hint">Hide commands</button>
+    </section>
     </div>
 
     <!-- What is going on right now: the fire, and later the other callouts.

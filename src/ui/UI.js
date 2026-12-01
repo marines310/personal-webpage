@@ -1,9 +1,10 @@
+import { ControlsGuide } from './ControlsGuide.js'
 import { donutHud } from '../world/donut.js'
 import { wheelieHud } from '../world/wheelie.js'
 import { Game } from '../core/Game.js'
 import { getMapExtent, islandOutline } from '../world/islandLayout.js'
 import { missionArrow, formatDistance } from '../world/missions.js'
-import { padHints, labelsFor } from '../systems/gamepad.js'
+import { labelsFor } from '../systems/gamepad.js'
 
 /**
  * Give the keyboard back to the car after you touch a panel.
@@ -104,6 +105,9 @@ export class UI {
     this.setupConditions()
     this.setupCamera()
     this.setupSound()
+    let storage
+    try { storage = window.localStorage } catch {}
+    this.controlsGuide = new ControlsGuide(document.getElementById('controls-guide'), storage)
   }
 
   /**
@@ -343,9 +347,7 @@ export class UI {
    *     connected" - because the first thing anyone plugging one in wants to
    *     know is whether the game has seen it. Browsers hide a controller
    *     until a button on it is pressed, so this appears on that press.
-   *   - The controls box swaps to the pad's own four lines, with the buttons
-   *     named the way they are printed on that pad, while the pad is the
-   *     thing being used - and back to the keyboard's the moment a key is.
+   *   - The command guide is chosen independently by the player.
    *   - The pad's Menu button is the sound switch, the same as M.
    */
   updatePad(delta) {
@@ -354,9 +356,6 @@ export class UI {
 
     if (!this.padNotice) {
       this.padNotice = document.getElementById('pad-notice')
-      this.hintEl = document.getElementById('controls-hint')
-      this.keyboardHint = this.hintEl ? this.hintEl.innerHTML : ''
-      this.hintShows = 'keyboard'
       this.padNoticeFor = 0
     }
 
@@ -380,22 +379,6 @@ export class UI {
 
     if (inputs.consumePadSound() && this.toggleSound) this.toggleSound()
 
-    // Whose controls to show.
-    const pad = inputs.padInfo()
-    const want = pad && inputs.lastDevice === 'gamepad' ? 'pad:' + pad.kind : 'keyboard'
-    if (this.hintEl && want !== this.hintShows) {
-      this.hintShows = want
-      if (want === 'keyboard') {
-        this.hintEl.innerHTML = this.keyboardHint
-      } else {
-        this.hintEl.textContent = ''
-        for (const line of padHints(pad.kind)) {
-          const p = document.createElement('p')
-          p.textContent = line
-          this.hintEl.appendChild(p)
-        }
-      }
-    }
   }
 
   /** What to call a key in the HUD: the keyboard's, or the pad's button. */

@@ -148,15 +148,17 @@ export function labelsFor(kind) {
 
 /**
  * The lines for the controls box, for the pad in the player's hands.
- * Four, to fit where the keyboard's four are.
+ * Shared by the selectable command guide.
  */
 export function padHints(kind) {
   const b = labelsFor(kind)
   return [
-    `Left stick to steer · ${b.LT} to go · ${b.RT} to brake`,
-    `${b.B} to boost · ${b.A} to reverse · ${b.LB} / ${b.RB} to indicate`,
+    `Move left stick (L3): ↑ / ↓ forward / reverse · ← / → steer`,
+    `${b.LT} boost · ${b.RT} brake · ${b.B} horn · ${b.LB} / ${b.RB} signals`,
     `Right stick to look · ${b.R3} to re-centre · D-pad ◀ ▶ to zoom`,
-    `${b.X} donut · D-pad ▲ front up / ▼ rear up · hold ${b.Y} for the garage`
+    `${b.X} donut · D-pad ▲ front up / ▼ rear up · hold ${b.Y} for the garage`,
+    `Press ${b.L3} to save view · ${b.START} sound on / off`,
+    `Garage: left stick / D-pad ← → choose · ${b.A} select`
   ]
 }
 
@@ -242,15 +244,14 @@ const value = (snap, index) => (snap.buttons[index] ? snap.buttons[index].value 
  *   held                            - every named button, for pressedSince()
  *   menuX                           - -1, 0 or 1: left or right, for the picker
  *
- * The left trigger applies throttle and the right trigger brakes to a stop.
- * Reverse has its own button so holding the brake keeps the vehicle stopped.
+ * The left stick drives and steers; L2 boosts, R2 brakes and B horns.
  *
  * IF THE BROWSER DID NOT MAP IT (`standard` false), only what is safe is
- * read: the first stick's X axis and the buttons. The right stick is left
+ * read: the first stick and the buttons. The right stick is left
  * alone, because on an unmapped pad axes 2 and 3 are often the TRIGGERS,
  * which rest at -1 - and that is a camera spinning for ever.
  */
-export function readPad(snap, suppressReverse = false) {
+export function readPad(snap) {
   const empty = {
     connected: false, kind: 'generic', name: '', standard: false,
     steering: 0, forward: 0, boost: false, brake: false,
@@ -260,18 +261,19 @@ export function readPad(snap, suppressReverse = false) {
 
   const who = identifyPad(snap.id)
   const stickX = deadzone(snap.axes[AXIS.LX])
+  const stickY = deadzone(snap.axes[AXIS.LY])
 
   // D-pad left/right is NOT steering. It is the zoom outside the picker and
   // the picker's own left/right inside it; `menuX` also takes the stick, so
   // either thumb can flick through the garage.
   const padX = (pressed(snap, BUTTON.RIGHT) ? 1 : 0) - (pressed(snap, BUTTON.LEFT) ? 1 : 0)
 
-  const go = deadzone(value(snap, BUTTON.LT), TRIGGER_DEADZONE)
+  const boost = deadzone(value(snap, BUTTON.LT), TRIGGER_DEADZONE)
   const stop = deadzone(value(snap, BUTTON.RT), TRIGGER_DEADZONE)
 
   const held = {
-    boost: pressed(snap, BUTTON.B),
-    reverse: pressed(snap, BUTTON.A),
+    boost: boost > 0,
+    horn: pressed(snap, BUTTON.B),
     brake: stop > 0,
     donut: pressed(snap, BUTTON.X),
     garage: pressed(snap, BUTTON.Y),
@@ -285,7 +287,6 @@ export function readPad(snap, suppressReverse = false) {
     confirm: pressed(snap, BUTTON.A) || pressed(snap, BUTTON.START)
   }
 
-  const reverse = suppressReverse ? 0 : value(snap, BUTTON.A)
   const out = {
     connected: true,
     kind: who.kind,
@@ -293,7 +294,7 @@ export function readPad(snap, suppressReverse = false) {
     standard: snap.standard,
     // Stick right is +X; steering is + for LEFT. One minus sign, here.
     steering: -steerCurve(stickX),
-    forward: held.brake ? 0 : go - reverse,
+    forward: held.brake ? 0 : -stickY,
     boost: held.boost,
     brake: held.brake,
     camYaw: snap.standard ? deadzone(snap.axes[AXIS.RX]) : 0,

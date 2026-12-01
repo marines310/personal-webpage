@@ -139,6 +139,10 @@ export class Game {
     // 0-10: Input & pre-physics
     this.ticker.on('tick', (delta) => this.inputs.update(delta), 0)
     this.ticker.on('tick', (delta) => this.vehicleSelector.update(delta), 0)
+    this.ticker.on('tick', () => {
+      const horn = this.inputs.consumeHorn()
+      if (horn && !this.inputs.menuOpen) this.world.honk()
+    }, 1)
     this.ticker.on('tick', (delta) => this.vehicle.prePhysicsUpdate(delta), 1)
 
     // 10-20: Physics

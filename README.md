@@ -15,6 +15,33 @@ npm run dev
 npm run build
 ```
 
+## Driving controls
+
+Choose **Stadia controller commands** or **Keyboard Commands** in the bottom-left
+command guide. Both input devices stay active. **Hide commands** collapses the
+panel to a small **Show commands** button; the guide and visibility are remembered.
+
+| Action | Stadia | Keyboard |
+|---|---|---|
+| Forward / reverse | Move left stick up / down | W / S or up / down arrows |
+| Steer | Move left stick left / right | A / D or left / right arrows |
+| Boost | L2 | Shift |
+| Brake | R2 | Space |
+| Horn | B | H |
+| Signals | L1 / R1 | Comma / period |
+| Donut | X | G |
+| Monster truck front / rear lift | D-pad up / down | T / Y |
+| Look | Right stick | Mouse drag or Q / E / R / F |
+| Zoom out / in | D-pad left / right | Scroll or Z / X |
+| Re-centre / save view | Click R3 / L3 | C / V |
+| Garage | Hold Y for 0.7 seconds | Double-tap Backspace |
+| Choose / select in garage | Left stick or D-pad / A | A / D or arrows / Enter |
+| Sound on / off | Menu | M |
+
+The horn toots once per press when sound is on. It prompts the nearest driver
+in front to try moving into available space; red lights, queues, and collision
+checks remain in effect. A confirms garage selection and no longer reverses.
+
 ## Architecture
 
 This project follows Bruno Simon's architectural patterns:

@@ -84,9 +84,9 @@ chk('its buttons are named the way they are printed on it: A B X Y, L1 R1 L2 R2'
 chk('a PlayStation pad gets its shapes and a Switch pad its mirrored letters',
     labelsFor('playstation').A === '✕' && labelsFor('switch').A === 'B')
 const hints = padHints('stadia')
-chk('the controls box gets four lines, like the keyboard\'s', hints.length === 4)
-chk('and they name L2 to go, R2 to brake and Y for the garage',
-    /L2 to go/.test(hints[0]) && /R2 to brake/.test(hints[0]) && /B to boost · A to reverse · L1 \/ R1 to indicate/.test(hints[1]) && /hold Y for the garage/.test(hints[3]))
+chk('the guide includes driving, horn, camera and garage commands', hints.length === 6)
+chk('the guide matches the new mappings',
+    /forward \/ reverse/.test(hints[0]) && /L2 boost · R2 brake · B horn/.test(hints[1]) && /hold Y/.test(hints[3]))
 
 // ---------------------------------------------------------------------------
 console.log('\n2. The sticks\n')
@@ -113,8 +113,13 @@ chk('a worn stick resting off-centre asks for nothing either',
 chk('stick RIGHT steers right, which is negative', read1(pad({ axes: [1, 0, 0, 0] })).steering === -1)
 chk('stick LEFT steers left, which is positive', read1(pad({ axes: [-1, 0, 0, 0] })).steering === 1)
 chk('half stick is less than half lock', Math.abs(read1(pad({ axes: [0.5, 0, 0, 0] })).steering) < 0.5)
-chk('the left stick\'s up and down do nothing - it only steers',
-    read1(pad({ axes: [0, -1, 0, 0] })).forward === 0 && !read1(pad({ axes: [0, 1, 0, 0] })).active)
+chk('left stick up drives forward and down reverses',
+    read1(pad({ axes: [0, -1, 0, 0] })).forward === 1 && read1(pad({ axes: [0, 1, 0, 0] })).forward === -1)
+chk('diagonal left stick drives and steers together',
+    read1(pad({ axes: [-1, -1, 0, 0] })).forward === 1 && read1(pad({ axes: [-1, -1, 0, 0] })).steering === 1)
+chk('partial forward and reverse stay analogue',
+    read1(pad({ axes: [0, -0.5, 0, 0] })).forward > 0 && read1(pad({ axes: [0, -0.5, 0, 0] })).forward < 0.5 &&
+    read1(pad({ axes: [0, 0.5, 0, 0] })).forward < 0)
 
 // ---------------------------------------------------------------------------
 console.log('\n3. The layout\n')
@@ -127,18 +132,16 @@ chk('the standard indices are the standard ones',
     AXIS.LX === 0 && AXIS.RX === 2 && AXIS.RY === 3)
 
 const one = (i) => read1(press(pad(), i))
-chk('L2 all the way is full throttle', near(one(BUTTON.LT).forward, 1))
-chk('half of L2 gives about half throttle',
-    Math.abs(read1(squeeze(pad(), BUTTON.LT, 0.5)).forward - 0.5) < 0.05)
+chk('L2 boosts without driving on its own', one(BUTTON.LT).boost && one(BUTTON.LT).forward === 0)
 chk('R2 brakes without reversing', one(BUTTON.RT).brake && one(BUTTON.RT).forward === 0)
-chk('R2 wins while L2 and boost are held',
-    read1(press(pad(), BUTTON.LT, BUTTON.B, BUTTON.RT)).forward === 0 &&
-    read1(press(pad(), BUTTON.LT, BUTTON.B, BUTTON.RT)).brake)
+for (const y of [-1, 1]) {
+  const stopped = read1(press(pad({ axes: [0, y, 0, 0] }), BUTTON.LT, BUTTON.RT))
+  chk('R2 stops stick throttle in either direction: ' + y, stopped.forward === 0 && stopped.brake)
+}
 chk('incidental trigger motion does nothing', [BUTTON.LT, BUTTON.RT].every(button =>
     !read1(squeeze(pad(), button, TRIGGER_DEADZONE * 0.8)).active))
-chk('B boosts without reversing', one(BUTTON.B).boost && one(BUTTON.B).forward === 0)
-chk('A reverses without boost', one(BUTTON.A).forward === -1 && !one(BUTTON.A).boost)
-chk('A held from garage selection cannot reverse', readPad(snapshotPad(press(pad(), BUTTON.A)), true).forward === 0)
+chk('B horns without boost or reverse', one(BUTTON.B).held.horn && !one(BUTTON.B).boost && one(BUTTON.B).forward === 0)
+chk('A only confirms and cannot reverse after selecting a vehicle', one(BUTTON.A).held.confirm && one(BUTTON.A).forward === 0)
 chk('X is the donut switch', one(BUTTON.X).held.donut)
 chk('Y is the garage', one(BUTTON.Y).held.garage)
 chk('L1 and R1 are the indicator stalk, left and right',
@@ -150,7 +153,7 @@ chk('R3 re-centres the camera and L3 saves it', one(BUTTON.R3).held.cameraReset 
 chk('Menu is the sound switch', one(BUTTON.START).held.sound)
 chk('A or Menu confirms in the picker', one(BUTTON.A).held.confirm && one(BUTTON.START).held.confirm)
 chk('every button the pad names is a real pulse or interface action', (() => {
-  const known = ['boost', 'brake', 'reverse', 'donut', 'garage', 'indicateLeft', 'indicateRight', 'wheelieTail',
+  const known = ['boost', 'brake', 'horn', 'donut', 'garage', 'indicateLeft', 'indicateRight', 'wheelieTail',
                  'wheelieNose', 'cameraReset', 'cameraSave', 'sound', 'confirm']
   return Object.keys(rest.held).sort().join() === known.sort().join()
 })())
@@ -208,7 +211,7 @@ chk('a snapshot is a copy, not the live object', (() => {
 chk('a pad with holes in it reads as at rest rather than throwing',
     !readPad(snapshotPad({ id: CHROME_ID, mapping: 'standard', axes: [], buttons: [{ pressed: false, value: 0 }, null, undefined, {}] })).active)
 chk('buttons given as bare numbers (old browsers) still read',
-    readPad(snapshotPad({ id: 'x', mapping: 'standard', axes: [0, 0, 0, 0], buttons: [0, 1, 0, 0, 0, 0, 0, 0] })).boost === true)
+    readPad(snapshotPad({ id: 'x', mapping: 'standard', axes: [0, 0, 0, 0], buttons: [0, 1, 0, 0, 0, 0, 0, 0] })).held.horn === true)
 
 // UNMAPPED. Axes 2 and 3 are often the triggers, resting at -1.
 const raw = read1(pad({ mapping: '', axes: [0, 0, -1, -1] }))
@@ -232,7 +235,8 @@ chk('but it still steers', read1(pad({ mapping: '', axes: [1, 0, -1, -1] })).ste
   real.buttons[18] = { pressed: true, value: 1 }
   chk('and its two extra buttons, Assistant and Capture, do nothing',
       !read1(real).active && pressedSince(null, read1(real).held).length === 0)
-  chk('while it still drives', near(read1(squeeze(real, BUTTON.LT, 1)).forward, 1))
+  real.axes[1] = -1
+  chk('while it still drives', near(read1(real).forward, 1))
 }
 
 // WHICH ONE. A headset that calls itself a gamepad must not win.
@@ -275,7 +279,7 @@ chk('the picker steps, confirms and recalls from the pad',
 const ui = read('src/ui/UI.js')
 chk('the HUD announces the controller by name', /\$\{change\.name\} connected/.test(ui))
 chk('with textContent, not innerHTML', /this\.padNotice\.textContent = /.test(ui) && !/padNotice\.innerHTML/.test(ui))
-chk('and swaps the controls box to that pad\'s buttons', /padHints\(pad\.kind\)/.test(ui))
+chk('the guide is controlled by the player', /new ControlsGuide/.test(ui) && !/this\.hintShows/.test(ui))
 const html = read('index.html')
 chk('the page has somewhere to say it', /id="pad-notice"/.test(html))
 

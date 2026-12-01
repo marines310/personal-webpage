@@ -57,6 +57,7 @@ import {
   stationSignBoard,
   makeTraffic,
   stepTraffic,
+  honkAtTraffic,
   trafficPosition,
   signalState,
   TRAFFIC_LENGTHS,
@@ -6840,6 +6841,19 @@ export class World {
    * World.js needs a browser, so the tests can only read it, and the traffic
    * rules are the part with logic in them.
    */
+  honk() {
+    if (this.elapsed < (this.nextHornAt || 0)) return
+    this.nextHornAt = this.elapsed + 0.4
+    this.game.audio?.horn()
+    const vehicle = this.game.vehicle
+    if (!vehicle?.mesh || !this.lanes) return
+    honkAtTraffic(this.lanes, this.traffic || [], {
+      x: vehicle.mesh.position.x,
+      z: vehicle.mesh.position.z,
+      heading: vehicle.heading
+    })
+  }
+
   updateTraffic(delta) {
     if (!this.traffic || !this.traffic.length) return
 

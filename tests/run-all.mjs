@@ -41,6 +41,8 @@ const SUITES = [
   'twowheels.mjs',     // the motorcycle and the scooter: two wheels, the lean, the tables
   'furniture.mjs',     // street furniture off the asphalt: the five ways it got on
   'flying.mjs',        // why the fast vehicles flew: trimesh edges, and the decks' winding
+  'controls.mjs',      // keyboard, controller, guide selection and visibility
+  'horn.mjs',          // targeted horn response without collisions or red-light violations
   'gamepad.mjs',       // controllers: the Stadia pad recognised, the layout, presses as edges
   'fire.mjs',          // the fire callout: who may fight it, and getting there
   'police.mjs',        // the pursuit: the robber, the bump, the background chases

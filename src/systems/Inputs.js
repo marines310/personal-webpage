@@ -42,6 +42,7 @@ export class Inputs {
     // One-shot actions. Set on keydown, cleared once something reads them,
     // so a single press fires exactly one event no matter the frame rate.
     this.pulses = {
+      horn: false,
       cameraReset: false,
       cameraSave: false,
       indicateLeft: false,
@@ -80,7 +81,6 @@ export class Inputs {
       state: readPad(null),
       held: null,
       garageHeld: 0,
-      suppressReverse: false,
       menu: { dir: 0, wait: 0 }
     }
     // One-shot things the pad asks of the INTERFACE rather than of the car:
@@ -89,10 +89,10 @@ export class Inputs {
     this.padUi = { step: 0, confirm: false, garage: false, sound: false }
     this.padChanged = null
     // Set by VehicleSelector while the picker is up. A pad's buttons mean
-    // something else in a menu, and holding A to confirm must not back the car out.
+    // something else in a menu. A confirms without driving the car.
     this.menuOpen = false
-    // Which device was touched last, so the controls box can show the
-    // controls for the thing in the player's hands.
+    // Last device for contextual vehicle/garage prompts. The command guide
+    // is chosen separately and never changes input handling.
     this.lastDevice = 'keyboard'
 
     // Bind event handlers
@@ -223,6 +223,8 @@ export class Inputs {
       // donut.js for why - so it lives in `pulses` with the camera snaps.
       case 'KeyG':
         return 'donut'
+      case 'KeyH':
+        return 'horn'
 
       // The two wheelies. T and Y because they are adjacent, unused, and
       // nowhere near the driving keys - you press one of these while already
@@ -337,6 +339,12 @@ export class Inputs {
     if (!this.pulses.donut) return false
     this.pulses.donut = false
     return true
+  }
+
+  consumeHorn() {
+    const pressed = this.pulses.horn
+    this.pulses.horn = false
+    return pressed
   }
 
   /**
@@ -482,10 +490,7 @@ export class Inputs {
     }
 
     const snap = choosePad(pads, this.pad.index)
-    // A selects a vehicle. Require a fresh press for reverse after leaving the picker.
-    const suppressReverse = this.menuOpen || (snap?.index === this.pad.index && this.pad.suppressReverse)
-    const state = readPad(snap, suppressReverse)
-    this.pad.suppressReverse = suppressReverse && !!state.held.reverse
+    const state = readPad(snap)
     const was = this.pad.state
 
     if (!snap) {
