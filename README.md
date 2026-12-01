@@ -38,9 +38,10 @@ panel to a small **Show commands** button; the guide and visibility are remember
 | Choose / select in garage | Left stick or D-pad / A | A / D or arrows / Enter |
 | Sound on / off | Menu | M |
 
-The horn toots once per press when sound is on. It prompts the nearest driver
-in front to try moving into available space; red lights, queues, and collision
-checks remain in effect. A confirms garage selection and no longer reverses.
+The horn toots once per press when sound is on. Even with sound muted, it
+alerts the nearest vehicle in your path, including crossing traffic. The alert
+travels up a stopped queue. At a fork, a driver who has been waiting six
+seconds can choose an open exit. Honking can prompt that choice sooner. A confirms garage selection and no longer reverses.
 
 ## Architecture
 

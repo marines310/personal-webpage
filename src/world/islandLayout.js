@@ -5109,7 +5109,7 @@ function oncomingClear(me, snapshot) {
   return true
 }
 
-/** Alert the closest same-direction driver ahead. No position or speed is forced. */
+/** Alert the nearest vehicle occupying the path ahead. No position or speed is forced. */
 export function honkAtTraffic(network, vehicles, player) {
   if (!player || !Number.isFinite(player.heading)) return null
   const fx = Math.sin(player.heading), fz = Math.cos(player.heading)
@@ -5120,12 +5120,26 @@ export function honkAtTraffic(network, vehicles, player) {
     const dx = at.x - player.x, dz = at.z - player.z
     const ahead = dx * fx + dz * fz
     const side = Math.abs(dx * fz - dz * fx)
-    if (ahead <= 0 || ahead >= nearest || side > 3.5) continue
-    if (Math.cos(at.heading - player.heading) < 0.5) continue
+    // A bus broadside across the road can block us even when its centre
+    // is outside our lane. Project its body onto our heading and its normal.
+    const angle = at.heading - player.heading
+    const cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle))
+    const halfWidth = (v.length * sin + v.wide * cos) / 2
+    const halfDepth = (v.length * cos + v.wide * sin) / 2
+    const clearance = Math.max(0, ahead - halfDepth)
+    if (ahead <= 0 || clearance >= nearest || side > 1.4 + halfWidth) continue
     target = v
-    nearest = ahead
+    nearest = clearance
   }
-  if (target) target.hornFor = 3
+  // Pass the request along a stationary queue. The car with space at
+  // the head can act even when the first driver we reach cannot.
+  const alerted = new Set()
+  for (let v = target; v && !alerted.has(v); v = v.waitingOn) {
+    if (v.parking || v.dwell > 0) break
+    alerted.add(v)
+    v.hornFor = 3
+    if (v.speed >= 1 || !['queue', 'queue ahead', 'giving way', 'junction busy'].includes(v.why)) break
+  }
   return target
 }
 
@@ -5513,6 +5527,7 @@ export function stepTraffic(network, vehicles, delta, elapsed, player = null,
     // shift every subsequent route in the city.
     if (toEnd < TRAFFIC_STOP_SIGHT && lane.next.length) {
       if (v.onwardFrom !== v.lane) {
+        v.bypassedExit = null
         v.onward = orderedNext(lanes, lane, v, incident, shutLanes)
         v.onwardFrom = v.lane
       }
@@ -5523,6 +5538,24 @@ export function stepTraffic(network, vehicles, delta, elapsed, player = null,
     // Only the branch it has chosen. Falling back to every branch when it has
     // not chosen yet keeps the old behaviour for the one frame that can happen
     // in, rather than briefly seeing nothing at all.
+    // A route picked on approach can lead into a stationary queue. Waiting
+    // for the crossing step to try another exit is too late: the full exit
+    // may be the very reason this car never reaches that step.
+    if (toEnd < TRAFFIC_STOP_SIGHT && v.onward?.length > 1 &&
+        (v.stopped > 6 || v.hornFor > 0) && !heldAtRed.has(v)) {
+      const exitIsOpen = index => {
+        if (shutLanes.has(index) && !laneHolds(lanes[index], v)) return false
+        const first = byLane.get(index)?.[0]
+        return !first || first.at > (v.length + first.length) / 2 + TRAFFIC_HEADWAY
+      }
+      if (!exitIsOpen(v.onward[0])) {
+        const free = v.onward.findIndex(exitIsOpen)
+        if (free > 0) {
+          v.bypassedExit = v.onward[0]
+          v.onward.unshift(...v.onward.splice(free, 1))
+        }
+      }
+    }
     const watching = (v.onward && v.onward.length) ? [v.onward[0]] : lane.next
 
     if (toEnd < TRAFFIC_STOP_SIGHT) {
@@ -5633,6 +5666,9 @@ export function stepTraffic(network, vehicles, delta, elapsed, player = null,
     for (let i = 0; i < snapshot.length; i++) {
       const other = snapshot[i]
       if (other.v === v || other.v.lane === v.lane) continue
+      // A stationary car on the rejected exit cannot claim the turn we
+      // chose instead. The footprint check below still protects both cars.
+      if (v.onwardFrom === v.lane && other.v.lane === v.bypassedExit && other.stopped) continue
 
       const gap = forwardGap(mineAt, other, v)
       if (gap === null) continue

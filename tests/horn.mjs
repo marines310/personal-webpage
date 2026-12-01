@@ -40,6 +40,51 @@ for(let i=60;i<200;i++) stepTraffic(redNet,[stopped],1/60,i/60)
 assert.equal(stopped.hornFor,0)
 console.log('Horn targeting, traffic movement, collisions, red lights and expiry passed')
 
+// The player's lane intersects the rear quarter of a broadside bus.
+const crossing = {...lane(0), ...measurePath([{x:-100,z:50},{x:100,z:50}])}
+const bus = car({lane:1, at:105, length:12})
+assert.equal(honkAtTraffic({lanes:[lane(0),crossing]},[far,bus],player), bus)
+assert.equal(honkAtTraffic({lanes:[lane(0),crossing]},[car({...bus,at:115})],player),null)
+
+// Two drivers approach a fork. A stationary vehicle occupies the preferred
+// exit, leaving the side street open. Compare normal and honked recovery.
+function clearFork(honk) {
+  const road = (start,end) => ({...lane(0),...measurePath([start,end])})
+  const approach = road({x:0,z:0},{x:0,z:80})
+  Object.assign(approach,{next:[1,2],stopLine:75})
+  const fork = {lanes:[approach,road({x:0,z:80},{x:0,z:200}),road({x:0,z:80},{x:100,z:80})]}
+  const lead = car({at:72.7,onwardFrom:0,onward:[1,2]})
+  const tail = car({at:62,onwardFrom:0,onward:[1,2]})
+  const obstacle = car({lane:1,at:4,dwell:120})
+  const fleet = [tail,lead,obstacle]
+  const driver = {x:0,z:54,heading:0}
+  stepTraffic(fork,fleet,1/30,0,driver)
+  assert.equal(tail.waitingOn,lead)
+  assert.equal(lead.why,'queue ahead')
+  if (honk) {
+    assert.equal(honkAtTraffic(fork,fleet,driver),tail)
+    assert.equal(lead.hornFor,3)
+  }
+  let firstMove
+  for(let frame=1;frame<=600;frame++) {
+    stepTraffic(fork,fleet,1/30,frame/30,driver)
+    if (lead.at>72.8 && firstMove===undefined) firstMove=frame/30
+    for (const [i,v] of fleet.entries()) for (const other of fleet.slice(i+1)) {
+      assert.ok(!boxesOverlap(vehicleBox(trafficPosition(fork,v),v),vehicleBox(trafficPosition(fork,other),other)))
+    }
+  }
+  assert.equal(lead.lane,2)
+  assert.equal(tail.lane,2)
+  assert.equal(obstacle.at,4)
+  return firstMove
+}
+const withHorn = clearFork(true)
+const withoutHorn = clearFork(false)
+assert.ok(withHorn < 1, 'horn should prompt the lead car within a second')
+assert.ok(withoutHorn >= 6 && withoutHorn < 8, 'the queue should clear on its own')
+console.log(`Lead car started moving after ${withoutHorn.toFixed(1)}s, or ${withHorn.toFixed(1)}s with a horn`)
+console.log('Broadside horn targeting and automatic queue recovery passed')
+
 // The horn uses short-lived audio nodes and honours the existing mute switch.
 const { Audio } = await import('../src/systems/Audio.js')
 const audio = new Audio()
