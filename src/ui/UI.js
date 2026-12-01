@@ -789,8 +789,12 @@ export class UI {
         for (const port of world.ports) {
           ctx.beginPath()
           ctx.moveTo(centerX + port.root.x * scale, centerY + port.root.z * scale)
-          ctx.lineTo(centerX + port.head.x * scale, centerY + port.head.z * scale)
+          const dockX = centerX + port.head.x * scale
+          const dockY = centerY + port.head.z * scale
+          ctx.lineTo(dockX, dockY)
           ctx.stroke()
+          ctx.fillStyle = '#ff853e'
+          ctx.fillRect(dockX - 1.6, dockY - 1.6, 3.2, 3.2)
         }
       }
 

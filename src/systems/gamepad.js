@@ -158,7 +158,7 @@ export function padHints(kind) {
     `Right stick to look · ${b.R3} to re-centre · D-pad ◀ ▶ to zoom`,
     `${b.X} donut · D-pad ▲ front up / ▼ rear up · hold ${b.Y} for the garage`,
     `Press ${b.L3} to save view · ${b.START} sound on / off`,
-    `Garage: left stick / D-pad ← → choose · ${b.A} select · ${b.SELECT} ferry`
+    `Garage: left stick / D-pad ← → choose · ${b.A} select · ${b.SELECT} destinations aboard ferry (orange map squares)`
   ]
 }
 

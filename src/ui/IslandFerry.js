@@ -1,5 +1,5 @@
-import { ferryRoutes } from '../world/ferry.js'
-import { islandName, pointAlong, SEA_LEVEL } from '../world/islandLayout.js'
+import { aboard, deckOffset, DECK_LENGTH, DECK_WIDTH, DRIVE_WIDTH, ferryDocks, ferryRoutes } from '../world/ferry.js'
+import { islandName, PIER_DECK_Y, pointAlong } from '../world/islandLayout.js'
 
 export class IslandFerry {
   constructor(selector) {
@@ -10,6 +10,22 @@ export class IslandFerry {
     this.title = document.getElementById('ferry-title')
     this.label = document.getElementById('ferry-destination')
     this.status = document.getElementById('ferry-status')
+    this.docks = ferryDocks(this.game.world.seaGraph)
+    for (const dock of this.docks) {
+      dock.boat = this.game.world.buildCarFerry()
+      dock.boat.position.set(dock.x, PIER_DECK_Y, dock.z)
+      dock.boat.rotation.y = dock.heading
+      this.game.add(dock.boat)
+      const deck = this.game.physics.createStaticBoxAt(dock.x, PIER_DECK_Y - 0.25, dock.z,
+        DECK_WIDTH, 0.5, DECK_LENGTH, dock.heading)
+      dock.deck = deck.body
+      const physics = this.game.physics
+      for (const side of [-1, 1]) {
+        const rail = physics.rapier.ColliderDesc.cuboid(0.11, 0.325, (DECK_LENGTH - 1) / 2)
+          .setTranslation(side * (DRIVE_WIDTH / 2 + 0.11), 0.575, 0)
+        physics.world.createCollider(rail, dock.deck)
+      }
+    }
     this.button.onclick = () => this.open()
     this.panel.querySelector('[data-prev]').onclick = () => this.step(-1)
     this.panel.querySelector('[data-next]').onclick = () => this.step(1)
@@ -17,8 +33,9 @@ export class IslandFerry {
     this.panel.querySelector('[data-cancel]').onclick = () => this.close()
     window.addEventListener('keydown', event => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return
-      if (event.code === 'KeyP') this.picking ? this.close() : this.open()
-      else if (!this.picking) return
+      if (event.code === 'KeyP' && (this.picking || this.onDeck())) {
+        this.picking ? this.close() : this.open()
+      } else if (!this.picking) return
       else if (event.key === 'Escape') this.close()
       else if (['ArrowLeft','a','A'].includes(event.key)) this.step(-1)
       else if (['ArrowRight','d','D'].includes(event.key)) this.step(1)
@@ -34,16 +51,28 @@ export class IslandFerry {
     }, true)
   }
 
-  open() {
-    if (this.picking || this.trip || this.selector.rolling > 0) return
-    this.routes = ferryRoutes(this.game.world.seaGraph, this.game.vehicle.mesh.position)
+  onDeck() {
+    const v = this.game.vehicle
+    if (this.trip || this.selector.open || this.selector.rolling > 0 || v.kind === 'monorail') return
+    const at = v.body.translation()
+    return this.docks.find(d => aboard(d, at, v.heading, v.size))
+  }
+
+  open(dock = this.onDeck()) {
+    if (!dock || this.picking) return
+    this.routes = ferryRoutes(this.game.world.seaGraph, this.docks, dock)
     if (!this.routes.length) return
+    const v = this.game.vehicle
+    const at = v.body.translation()
+    v.placeAt(at.x, at.y, at.z, v.heading)
+    this.origin = dock
+    this.lastBoarded = dock
     this.index = 0
     this.picking = true
     this.button.hidden = true
-    if (this.selector.open) this.selector.el.style.display = 'none'
+    this.status.hidden = true
     this.panel.hidden = false
-    this.title.textContent = 'Sail from ' + islandName(this.routes[0].origin.island)
+    this.title.textContent = 'Sail from ' + islandName(dock.port.island)
     this.step(0)
     this.panel.focus()
     this.game.inputs.onBlur()
@@ -51,84 +80,108 @@ export class IslandFerry {
 
   step(by) {
     this.index = (this.index + by + this.routes.length) % this.routes.length
-    this.label.textContent = islandName(this.routes[this.index].destination.island)
+    this.label.textContent = islandName(this.routes[this.index].destination.port.island)
   }
 
   close() {
     this.picking = false
     this.panel.hidden = true
-    this.button.hidden = false
-    if (this.selector.open) this.selector.el.style.display = 'flex'
-  }
-
-  boat() {
-    if (!this.mesh) {
-      this.mesh = this.game.world.buildBoat(true)
-      this.game.add(this.mesh)
-    }
-    return this.mesh
-  }
-
-  preview(inBay) {
-    if (inBay) {
-      const mesh = this.boat()
-      const bay = this.selector.garage.bay
-      mesh.position.set(bay.x, this.selector.bayHeight(), bay.z)
-      mesh.rotation.y = bay.heading
-    }
-    if (this.mesh) this.mesh.visible = inBay
-    this.game.vehicle.mesh.visible = !inBay
+    this.button.hidden = !this.onDeck()
   }
 
   depart() {
     if (!this.picking) return
-    const { vehicle } = this.game
-    const { destination, route } = this.routes[this.index]
+    const origin = this.origin
+    if (this.onDeck() !== origin) { this.close(); return }
+    const {vehicle} = this.game
+    const chosen = this.routes[this.index]
+    const dest = chosen.destination
+    const at = vehicle.body.translation()
     this.close()
-    this.selector.open = false
-    if (this.selector.el) this.selector.el.style.display = 'none'
-    window.removeEventListener('keydown', this.selector.onKey)
-    if (vehicle.kind === 'monorail') vehicle.setKind('sedan')
-    this.boat()
-    this.trip = { destination, route, distance: 0, speed: Math.max(22, route.length / 40) }
+    this.trip = {
+      ...chosen, origin, time: 0, duration: Math.min(40, chosen.route.length / 22),
+      offset: deckOffset(origin, at), carY: at.y,
+      carYaw: vehicle.heading - origin.heading,
+      outboundYaw: origin.boat.rotation.y - origin.heading,
+      returnYaw: dest.boat.rotation.y - dest.heading
+    }
+    origin.deck.setEnabled(false)
+    dest.deck.setEnabled(false)
+    vehicle.body.setEnabled(false)
     this.button.hidden = true
     this.status.hidden = false
-    vehicle.currentSpeed = 0
-    vehicle.body.setEnabled(false)
-    vehicle.mesh.visible = false
-    this.mesh.visible = true
-    this.update(0)
-    this.game.camera.snapBehind()
+    this.sail(0)
   }
 
   update(delta) {
-    const trip = this.trip
-    if (!trip) return
-    const { vehicle } = this.game
-    trip.distance = Math.min(trip.route.length, trip.distance + delta * trip.speed)
-    const p = pointAlong(trip.route, trip.distance, false, true)
-    this.mesh.position.set(p.x, SEA_LEVEL, p.z)
-    this.mesh.rotation.y = p.heading
-    vehicle.mesh.position.set(p.x, SEA_LEVEL + 2, p.z)
-    vehicle.mesh.rotation.set(0, p.heading, 0)
-    vehicle.heading = p.heading
-    const seconds = Math.ceil((trip.route.length - trip.distance) / trip.speed)
-    if (trip.seconds !== seconds) {
-      trip.seconds = seconds
-      this.status.textContent = 'Island Ferry · ' + islandName(trip.destination.island) + ' · ' + seconds + 's'
+    if (this.trip) { this.sail(delta); return true }
+    if (this.picking) {
+      if (this.onDeck() === this.origin) return true
+      this.close()
     }
-    if (trip.distance < trip.route.length) return
-    const port = trip.destination
-    // Root of the pier is connected to the island's ring road.
-    const { x, z } = port.root
-    const height = this.selector.restingHeight(x, z)
-    vehicle.body.setEnabled(true)
-    vehicle.placeAt(x, height, z, Math.atan2(-port.dirX, -port.dirZ))
-    vehicle.mesh.visible = true
-    this.mesh.visible = false
+    const dock = this.onDeck()
+    this.button.hidden = !dock
+    if (dock && dock !== this.lastBoarded) this.open(dock)
+    if (!dock) {
+      this.lastBoarded = null
+      const vehicle = this.game.vehicle
+      const at = vehicle.body.translation()
+      const approaching = !this.selector.open && vehicle.kind !== 'monorail' &&
+        this.docks.some(d => {
+          const {side, along} = deckOffset(d, at)
+          return Math.abs(side) < d.port.width / 2 && along < 0 &&
+            along > -d.port.length - DECK_LENGTH && Math.cos(vehicle.heading - d.heading) > 0.5
+        })
+      this.status.hidden = !approaching
+      if (approaching && this.status.textContent !== 'Drive onto the ferry to choose an island') {
+        this.status.textContent = 'Drive onto the ferry to choose an island'
+      }
+    }
+    return !!this.picking
+  }
+
+  sail(delta) {
+    const t = this.trip
+    t.time = Math.min(t.duration, t.time + delta)
+    const progress = t.time / t.duration
+    // Both ferries reach opposite sides of the passing place halfway through.
+    const pose = (route, meet) => {
+      const distance = progress < 0.5 ? progress * 2 * meet :
+        meet + (progress * 2 - 1) * (route.length - meet)
+      return pointAlong(route, distance, false, true)
+    }
+    const out = pose(t.route, t.meet), back = pose(t.back, t.backMeet)
+    const {origin, destination} = t
+    origin.boat.position.set(out.x, PIER_DECK_Y, out.z)
+    origin.boat.rotation.y = out.heading + t.outboundYaw
+    destination.boat.position.set(back.x, PIER_DECK_Y, back.z)
+    destination.boat.rotation.y = back.heading + t.returnYaw
+
+    const v = this.game.vehicle
+    const sin = Math.sin(out.heading), cos = Math.cos(out.heading)
+    const x = out.x + cos * t.offset.side + sin * t.offset.along
+    const z = out.z - sin * t.offset.side + cos * t.offset.along
+    v.heading = out.heading + t.carYaw
+    v.mesh.position.set(x, t.carY, z)
+    v.mesh.rotation.set(0, v.heading, 0)
+    const seconds = Math.ceil(t.duration - t.time)
+    const name = islandName(destination.port.island)
+    if (t.seconds !== seconds) {
+      t.seconds = seconds
+      this.status.textContent = 'Island Ferry · ' + name + ' · ' + seconds + 's'
+    }
+    if (progress < 1) return
+
+    const arrived = origin.boat
+    origin.boat = destination.boat
+    destination.boat = arrived
+    origin.deck.setEnabled(true)
+    destination.deck.setEnabled(true)
+    v.body.setEnabled(true)
+    v.placeAt(x, t.carY, z, v.heading)
     this.trip = null
-    this.status.hidden = true
+    this.lastBoarded = destination
     this.button.hidden = false
-    this.selector.leftBay = true
+    this.status.textContent = name + ' · Drive off onto the pier'
   }
 }

@@ -28,7 +28,7 @@ panel to a small **Show commands** button; the guide and visibility are remember
 | Boost | L2 | Shift |
 | Brake | R2 | Space |
 | Horn | B | H |
-| Open island ferry | Options (…) | P |
+| Reopen destinations while aboard | Options (…) | P |
 | Choose island / set sail | Left stick or D-pad / A | Left or right arrow / Enter |
 | Signals | L1 / R1 | Comma / period |
 | Donut | X | G |
@@ -40,7 +40,7 @@ panel to a small **Show commands** button; the guide and visibility are remember
 | Choose / select in garage | Left stick or D-pad / A | A / D or arrows / Enter |
 | Sound on / off | Menu | M |
 
-Choose **Island Ferry** on the screen or in the garage to sail between the six islands with ports. The crossing ends with your vehicle facing inland on the destination’s dock road. A monorail passenger gets a sedan for the road.
+Follow an orange dock marker on the minimap and drive down the pier onto the orange car ferry. Once your entire vehicle is on deck, choose an island and select **Set sail**. Your vehicle rides with you. At arrival, drive forward onto the destination pier. Cancel lets you drive off before departure.
 
 The horn toots once per press when sound is on. Even with sound muted, it
 alerts the nearest vehicle in your path, including crossing traffic. The alert

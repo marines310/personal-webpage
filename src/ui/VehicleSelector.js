@@ -20,7 +20,7 @@ import { REST_ABOVE_SURFACE } from '../world/Vehicle.js'
  * The order is the traffic's own table, so a kind added to the fleet appears
  * here without anyone remembering to add it twice.
  */
-export const VEHICLE_KINDS = [...Object.keys(TRAFFIC_LENGTHS), 'ferry']
+export const VEHICLE_KINDS = Object.keys(TRAFFIC_LENGTHS)
 
 /**
  * What each vehicle is CALLED, as opposed to what the code calls it.
@@ -130,7 +130,6 @@ export class VehicleSelector {
     // screen. It is still a bug to land here - the test above `LABELS` is what
     // catches that - but "Monorail" is a name and "monorail" is a variable,
     // and only one of those belongs in a garage.
-    if (kind === 'ferry') return 'Island Ferry'
     if (LABELS[kind]) return LABELS[kind]
     if (!kind) return ''
     return kind.charAt(0).toUpperCase() + kind.slice(1)
@@ -268,14 +267,13 @@ export class VehicleSelector {
   step(by) {
     this.index = (this.index + by + VEHICLE_KINDS.length) % VEHICLE_KINDS.length
     const vehicle = this.game.vehicle
-    if (vehicle && VEHICLE_KINDS[this.index] !== 'ferry') vehicle.setKind(VEHICLE_KINDS[this.index])
+    if (vehicle) vehicle.setKind(VEHICLE_KINDS[this.index])
     this.park()
     this.render()
   }
 
   render() {
     if (!this.el) return
-    this.ferry.preview(VEHICLE_KINDS[this.index] === 'ferry')
     this.el.querySelector('.vs-name').textContent =
       this.label(VEHICLE_KINDS[this.index])
     this.el.querySelector('.vs-dots').innerHTML = VEHICLE_KINDS
@@ -346,7 +344,6 @@ export class VehicleSelector {
   /** Chosen. Close up and roll out of the garage. */
   confirm() {
     if (!this.open) return
-    if (VEHICLE_KINDS[this.index] === 'ferry') { this.ferry.open(); return }
     this.open = false
     window.removeEventListener('keydown', this.onKey)
     if (this.el) this.el.style.display = 'none'
@@ -361,8 +358,7 @@ export class VehicleSelector {
    */
   update(delta) {
     this.readController()
-    if (this.ferry.trip) { this.ferry.update(delta); return }
-    if (this.ferry.picking) return
+    if (this.ferry.update(delta)) return
 
     if (this.rolling <= 0) {
       this.checkEntered()

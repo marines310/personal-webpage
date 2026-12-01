@@ -1170,6 +1170,7 @@ body {
   color: white; background: #172a33; font: inherit; padding: 8px 14px;
 }
 #ferry-button, #ferry-status { left: 20px; top: 104px; }
+#ferry-button:not([hidden]) ~ #ferry-status { top: 146px; }
 #ferry-button, #ferry-panel button { cursor: pointer; }
 #ferry-panel { left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; padding: 20px; min-width: min(300px, 92vw); }
 #ferry-panel h2 { font-size: 1rem; font-weight: 500; }

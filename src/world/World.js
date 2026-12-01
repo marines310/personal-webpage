@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { DECK_LENGTH, DECK_WIDTH, DRIVE_WIDTH } from './ferry.js'
 import { Game } from '../core/Game.js'
 import {
   ISLANDS,
@@ -8680,14 +8681,40 @@ export class World {
     return group
   }
 
-  buildBoat(passenger = false) {
+  buildCarFerry() {
+    const group = new THREE.Group()
+    const paint = new THREE.MeshStandardMaterial({color: 0xe57030, roughness: 0.78})
+    const deck = new THREE.MeshStandardMaterial({color: 0x46515b, roughness: 0.9})
+    const white = new THREE.MeshStandardMaterial({color: 0xffeed0, emissive: 0x292014})
+    const glass = new THREE.MeshStandardMaterial({color: 0x345d6c, emissive: 0x152a30})
+    const box = (w, h, l, x, y, z, material) => {
+      const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), material)
+      part.position.set(x, y, z)
+      part.castShadow = true
+      part.receiveShadow = true
+      group.add(part)
+    }
+    // The group's origin is the driving surface. Either end can meet a pier.
+    box(DECK_WIDTH, 1.65, DECK_LENGTH, 0, -0.86, 0, paint)
+    box(DECK_WIDTH, 0.08, DECK_LENGTH, 0, -0.04, 0, deck)
+    for (const side of [-1, 1]) {
+      box(0.12, 0.03, DECK_LENGTH, side * 3.25, 0.01, 0, white)
+      box(0.22, 0.65, DECK_LENGTH - 1, side * (DRIVE_WIDTH / 2 + 0.11), 0.325, 0, paint)
+      box(0.82, 2.2, 4.2, side * 3.87, 1.1, 0, white)
+      box(0.86, 0.8, 3.9, side * 3.87, 1.65, 0, glass)
+      box(1.04, 0.15, 4.6, side * 3.87, 2.25, 0, paint)
+    }
+    return group
+  }
+
+  buildBoat() {
     const group = new THREE.Group()
 
     const hullMat = new THREE.MeshStandardMaterial({
-      color: passenger ? 0xf5ead2 : PALETTE.boatHull, roughness: 0.6, metalness: 0.1, flatShading: true
+      color: PALETTE.boatHull, roughness: 0.6, metalness: 0.1, flatShading: true
     })
     const trimMat = new THREE.MeshStandardMaterial({
-      color: passenger ? 0xdf632e : PALETTE.boatTrim, roughness: 0.7, flatShading: true
+      color: PALETTE.boatTrim, roughness: 0.7, flatShading: true
     })
 
     const length = 13
@@ -8713,13 +8740,12 @@ export class World {
     this.registerNightLight(cabinMat, 1)
 
     const cabin = new THREE.Mesh(new THREE.BoxGeometry(beam * 0.7, 1.9, 3.4), hullMat)
-    if (passenger) cabin.scale.z = 1.8
     cabin.position.set(0, 2.5, -1.4)
     cabin.castShadow = true
     group.add(cabin)
 
     const glass = new THREE.Mesh(new THREE.BoxGeometry(beam * 0.72, 0.85, 0.12), cabinMat)
-    glass.position.set(0, 2.9, passenger ? 1.7 : 0.34)
+    glass.position.set(0, 2.9, 0.34)
     group.add(glass)
 
     // THE MAST, AND WHY IT IS SHORTER THAN IT WAS.

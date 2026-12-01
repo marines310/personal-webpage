@@ -753,6 +753,7 @@ export class Vehicle {
     if (this.modelWheels) return this.modelWheels
 
     const wheels = []
+    const tyre = 0.2 * CAR_SCALE
     const wheelGeometry = new THREE.CylinderGeometry(
       WHEEL_RADIUS, WHEEL_RADIUS, tyre, 12
     )
@@ -771,7 +772,6 @@ export class Vehicle {
     // Outer face flush with the body. It used to sit 0.05 OUTSIDE the body
     // and then add half a tyre on top of that, so each wheel stood a quarter
     // of a unit proud - which reads as a monster truck rather than a car.
-    const tyre = 0.2 * CAR_SCALE
     const track = CAR_WIDTH / 2 - tyre / 2
     const drop = -0.2 * CAR_SCALE
     const positions = [
