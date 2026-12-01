@@ -1,3 +1,4 @@
+import { IslandFerry } from './IslandFerry.js'
 import { Game } from '../core/Game.js'
 import { labelsFor } from '../systems/gamepad.js'
 import {
@@ -19,7 +20,7 @@ import { REST_ABOVE_SURFACE } from '../world/Vehicle.js'
  * The order is the traffic's own table, so a kind added to the fleet appears
  * here without anyone remembering to add it twice.
  */
-export const VEHICLE_KINDS = Object.keys(TRAFFIC_LENGTHS)
+export const VEHICLE_KINDS = [...Object.keys(TRAFFIC_LENGTHS), 'ferry']
 
 /**
  * What each vehicle is CALLED, as opposed to what the code calls it.
@@ -74,6 +75,7 @@ const RECALL_WINDOW = 450
 export class VehicleSelector {
   constructor() {
     this.game = Game.getInstance()
+    this.ferry = new IslandFerry(this)
     this.index = 0
     this.open = false
     this.rolling = 0
@@ -128,6 +130,7 @@ export class VehicleSelector {
     // screen. It is still a bug to land here - the test above `LABELS` is what
     // catches that - but "Monorail" is a name and "monorail" is a variable,
     // and only one of those belongs in a garage.
+    if (kind === 'ferry') return 'Island Ferry'
     if (LABELS[kind]) return LABELS[kind]
     if (!kind) return ''
     return kind.charAt(0).toUpperCase() + kind.slice(1)
@@ -141,7 +144,7 @@ export class VehicleSelector {
    * place, rather than a second input path to keep in step.
    */
   show() {
-    if (this.open) return
+    if (this.isBusy()) return
     const garage = getPlayerGarage()
     if (!garage) return
 
@@ -265,13 +268,14 @@ export class VehicleSelector {
   step(by) {
     this.index = (this.index + by + VEHICLE_KINDS.length) % VEHICLE_KINDS.length
     const vehicle = this.game.vehicle
-    if (vehicle) vehicle.setKind(VEHICLE_KINDS[this.index])
+    if (vehicle && VEHICLE_KINDS[this.index] !== 'ferry') vehicle.setKind(VEHICLE_KINDS[this.index])
     this.park()
     this.render()
   }
 
   render() {
     if (!this.el) return
+    this.ferry.preview(VEHICLE_KINDS[this.index] === 'ferry')
     this.el.querySelector('.vs-name').textContent =
       this.label(VEHICLE_KINDS[this.index])
     this.el.querySelector('.vs-dots').innerHTML = VEHICLE_KINDS
@@ -280,7 +284,7 @@ export class VehicleSelector {
   }
 
   onKey(event) {
-    if (!this.open) return
+    if (!this.open || this.ferry.picking) return
     const key = event.key
 
     if (key === 'a' || key === 'A' || key === 'ArrowLeft') { this.step(-1); event.preventDefault() }
@@ -302,7 +306,7 @@ export class VehicleSelector {
   readController() {
     const inputs = this.game.inputs
     if (!inputs || !inputs.consumePadMenu) return
-    inputs.menuOpen = this.open
+    inputs.menuOpen = this.open || this.ferry.picking || !!this.ferry.trip
 
     // The line under the picker names the keys; with a pad in hand it names
     // the pad's buttons instead. "A / D to browse" beside a controller whose
@@ -322,6 +326,15 @@ export class VehicleSelector {
     }
 
     const asked = inputs.consumePadMenu()
+    if (asked.ferry && !this.ferry.trip) {
+      this.ferry.picking ? this.ferry.close() : this.ferry.open()
+      return
+    }
+    if (this.ferry.picking) {
+      if (asked.step) this.ferry.step(asked.step)
+      if (asked.confirm) this.ferry.depart()
+      return
+    }
     if (this.open) {
       if (asked.step) this.step(asked.step)
       if (asked.confirm) this.confirm()
@@ -333,6 +346,7 @@ export class VehicleSelector {
   /** Chosen. Close up and roll out of the garage. */
   confirm() {
     if (!this.open) return
+    if (VEHICLE_KINDS[this.index] === 'ferry') { this.ferry.open(); return }
     this.open = false
     window.removeEventListener('keydown', this.onKey)
     if (this.el) this.el.style.display = 'none'
@@ -347,6 +361,8 @@ export class VehicleSelector {
    */
   update(delta) {
     this.readController()
+    if (this.ferry.trip) { this.ferry.update(delta); return }
+    if (this.ferry.picking) return
 
     if (this.rolling <= 0) {
       this.checkEntered()
@@ -471,6 +487,6 @@ export class VehicleSelector {
 
   /** Is the player's input being held for something? */
   isBusy() {
-    return this.open || this.rolling > 0
+    return this.open || this.rolling > 0 || this.ferry.picking || !!this.ferry.trip
   }
 }

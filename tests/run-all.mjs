@@ -58,6 +58,7 @@ const SUITES = [
   'impacts.mjs',       // two-way collisions: both cars react
   'elevated.mjs',      // arched bridges, and the ships that go under them
   'monorail.mjs',      // the loop, its piers and stations, and the trains
+  'ferry.mjs',         // passenger trips between every pair of island ports
   'ports.mjs',         // quays, shipping lanes, and the fleet at sea
   'airport.mjs',       // the platform at sea, and the aircraft flying to it
   'garage.mjs',        // the player's garage, and getting out of it

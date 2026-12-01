@@ -55,6 +55,13 @@
     </div>
   </div>
 
+  <button id="ferry-button" type="button">Island Ferry</button>
+  <section id="ferry-panel" role="dialog" aria-labelledby="ferry-title" tabindex="-1" hidden>
+    <h2 id="ferry-title">Island Ferry</h2>
+    <div class="ferry-row"><button data-prev aria-label="Previous island">‹</button><strong id="ferry-destination" aria-live="polite"></strong><button data-next aria-label="Next island">›</button></div>
+    <button data-sail>Set sail</button> <button data-cancel>Cancel</button>
+  </section>
+  <div id="ferry-status" hidden></div>
   <!-- UI Overlay -->
   <div id="ui">
     <!-- Bottom-left corner: speed and fuel, with the controls hint under
@@ -201,7 +208,7 @@
         <p>W / S or ↑ / ↓ forward / reverse · A / D or ← / → steer</p>
         <p>SHIFT boost · SPACE brake · H horn · , / . signals</p>
         <p>Drag or Q / E / R / F to look · scroll or Z / X to zoom</p>
-        <p>C re-centre · V save view · M sound on / off</p>
+        <p>C re-centre · V save view · M sound on / off · P island ferry</p>
         <p>G donut · T front up / Y rear up (monster truck)</p>
         <p>Double-tap Backspace for garage · ← / → choose · Enter select</p>
       </div>

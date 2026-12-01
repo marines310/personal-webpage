@@ -132,17 +132,17 @@ export function labelsFor(kind) {
   switch (kind) {
     case 'stadia':
       return { A: 'A', B: 'B', X: 'X', Y: 'Y', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2',
-               START: 'Menu', L3: 'L3', R3: 'R3' }
+               SELECT: 'Options (…)', START: 'Menu', L3: 'L3', R3: 'R3' }
     case 'playstation':
       return { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2',
-               START: 'Options', L3: 'L3', R3: 'R3' }
+               SELECT: 'Share', START: 'Options', L3: 'L3', R3: 'R3' }
     case 'switch':
       // Nintendo's letters are mirrored: the BOTTOM button is B.
       return { A: 'B', B: 'A', X: 'Y', Y: 'X', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR',
-               START: '+', L3: 'LS', R3: 'RS' }
+               SELECT: '−', START: '+', L3: 'LS', R3: 'RS' }
     default:
       return { A: 'A', B: 'B', X: 'X', Y: 'Y', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT',
-               START: 'Menu', L3: 'LS', R3: 'RS' }
+               SELECT: 'View', START: 'Menu', L3: 'LS', R3: 'RS' }
   }
 }
 
@@ -158,7 +158,7 @@ export function padHints(kind) {
     `Right stick to look · ${b.R3} to re-centre · D-pad ◀ ▶ to zoom`,
     `${b.X} donut · D-pad ▲ front up / ▼ rear up · hold ${b.Y} for the garage`,
     `Press ${b.L3} to save view · ${b.START} sound on / off`,
-    `Garage: left stick / D-pad ← → choose · ${b.A} select`
+    `Garage: left stick / D-pad ← → choose · ${b.A} select · ${b.SELECT} ferry`
   ]
 }
 
@@ -273,6 +273,7 @@ export function readPad(snap) {
 
   const held = {
     boost: boost > 0,
+    ferry: pressed(snap, BUTTON.SELECT),
     horn: pressed(snap, BUTTON.B),
     brake: stop > 0,
     donut: pressed(snap, BUTTON.X),

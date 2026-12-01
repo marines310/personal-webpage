@@ -1164,3 +1164,14 @@ body {
 #controls-guide.is-collapsed .command-choices,
 #controls-guide.is-collapsed #controls-hint { display: none; }
 #controls-guide.is-collapsed #controls-toggle { margin: 0; }
+
+#ferry-button, #ferry-status, #ferry-panel {
+  position: fixed; z-index: 45; border: 1px solid #819599; border-radius: 8px;
+  color: white; background: #172a33; font: inherit; padding: 8px 14px;
+}
+#ferry-button, #ferry-status { left: 20px; top: 104px; }
+#ferry-button, #ferry-panel button { cursor: pointer; }
+#ferry-panel { left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; padding: 20px; min-width: min(300px, 92vw); }
+#ferry-panel h2 { font-size: 1rem; font-weight: 500; }
+.ferry-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 16px 0; }
+#ferry-panel button { color: white; background: #2e5265; border: 1px solid #8397a3; padding: 8px 12px; border-radius: 5px; font: inherit; }

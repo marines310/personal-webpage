@@ -151,9 +151,10 @@ chk('D-pad up is nose UP (the tail stand) and down is nose down',
     one(BUTTON.UP).held.wheelieTail && one(BUTTON.DOWN).held.wheelieNose)
 chk('R3 re-centres the camera and L3 saves it', one(BUTTON.R3).held.cameraReset && one(BUTTON.L3).held.cameraSave)
 chk('Menu is the sound switch', one(BUTTON.START).held.sound)
+chk('Options opens the ferry', one(BUTTON.SELECT).held.ferry)
 chk('A or Menu confirms in the picker', one(BUTTON.A).held.confirm && one(BUTTON.START).held.confirm)
 chk('every button the pad names is a real pulse or interface action', (() => {
-  const known = ['boost', 'brake', 'horn', 'donut', 'garage', 'indicateLeft', 'indicateRight', 'wheelieTail',
+  const known = ['ferry', 'boost', 'brake', 'horn', 'donut', 'garage', 'indicateLeft', 'indicateRight', 'wheelieTail',
                  'wheelieNose', 'cameraReset', 'cameraSave', 'sound', 'confirm']
   return Object.keys(rest.held).sort().join() === known.sort().join()
 })())

@@ -1531,6 +1531,7 @@ export class Vehicle {
   }
 
   postPhysicsUpdate(delta) {
+    if (this.game.vehicleSelector?.ferry?.trip) return
     if (!this.body) return
 
     // Sync mesh with physics body

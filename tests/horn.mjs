@@ -104,3 +104,53 @@ assert.ok(notes.every(n => n.stopAt > n.startAt && n.stopAt-n.startAt < 0.5))
 notes.forEach(n => n.onended())
 assert.equal(disconnected,3,'both oscillators and their gain are disconnected')
 console.log('Horn sound envelope, mute and node cleanup passed')
+
+// A long vehicle could previously enter a junction with only its front half
+// fitting beyond the crossing. Keep it behind the line until the queue moves.
+{
+  const approach = {...lane(0), ...measurePath([{x:0,z:0},{x:0,z:80}]), next:[1], stopLine:73}
+  const exit = {...lane(0), ...measurePath([{x:0,z:80},{x:0,z:200}])}
+  const net = {lanes:[approach,exit]}
+  const truck = car({kind:'fire', at:66.8, length:11})
+  const queue = car({lane:1, at:15, dwell:120})
+  for (let frame = 0; frame < 150; frame++) {
+    stepTraffic(net,[truck,queue],1/30,frame/30)
+    assert.ok(truck.at + truck.length / 2 < approach.stopLine)
+  }
+  assert.equal(truck.waitingOn, queue)
+  queue.dwell = 0
+  for (let frame = 150; frame < 450; frame++) stepTraffic(net,[truck,queue],1/30,frame/30)
+  assert.equal(truck.lane,1)
+  assert.ok(truck.at - truck.length / 2 > 7)
+  console.log('Long vehicle waits outside the crossing and clears it when space opens')
+}
+
+// A jam already spans the player's path. A blocked cross-street driver with
+// an empty lane behind can yield, including when the player does not honk.
+function blockedCrossing(honk, rearBlocked) {
+  const road = {...lane(0), ...measurePath([{x:-50,z:48},{x:80,z:48}])}
+  const net = {lanes:[road]}
+  const crossing = car({at:50}), ahead = car({at:57, dwell:60})
+  const fleet = [crossing,ahead]
+  if (rearBlocked) fleet.push(car({at:44.9, dwell:60}))
+  let firstMove
+  for (let i = 0; i < 330; i++) {
+    if (honk && i === 30) honkAtTraffic(net,fleet,player)
+    stepTraffic(net,fleet,1/30,i/30,player)
+    if (crossing.at < 50 && firstMove === undefined) firstMove = i/30
+    for (const other of fleet.slice(1)) {
+      assert.ok(!boxesOverlap(vehicleBox(trafficPosition(net,crossing),crossing),
+                              vehicleBox(trafficPosition(net,other),other)))
+    }
+    if (crossing.yieldUntil > i/30) {
+      assert.ok(trafficPosition(net,crossing).x + crossing.length / 2 < -0.9)
+      return firstMove
+    }
+  }
+  assert.equal(firstMove, undefined, 'a started reverse must finish clearing the lane')
+  return firstMove
+}
+assert.ok(blockedCrossing(true,false) < 2)
+assert.ok(blockedCrossing(false,false) >= 6)
+assert.equal(blockedCrossing(true,true), undefined)
+console.log('Blocked crossing driver reverses when clear and waits when boxed in')

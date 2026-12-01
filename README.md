@@ -28,6 +28,8 @@ panel to a small **Show commands** button; the guide and visibility are remember
 | Boost | L2 | Shift |
 | Brake | R2 | Space |
 | Horn | B | H |
+| Open island ferry | Options (…) | P |
+| Choose island / set sail | Left stick or D-pad / A | Left or right arrow / Enter |
 | Signals | L1 / R1 | Comma / period |
 | Donut | X | G |
 | Monster truck front / rear lift | D-pad up / down | T / Y |
@@ -38,10 +40,12 @@ panel to a small **Show commands** button; the guide and visibility are remember
 | Choose / select in garage | Left stick or D-pad / A | A / D or arrows / Enter |
 | Sound on / off | Menu | M |
 
+Choose **Island Ferry** on the screen or in the garage to sail between the six islands with ports. The crossing ends with your vehicle facing inland on the destination’s dock road. A monorail passenger gets a sedan for the road.
+
 The horn toots once per press when sound is on. Even with sound muted, it
 alerts the nearest vehicle in your path, including crossing traffic. The alert
 travels up a stopped queue. At a fork, a driver who has been waiting six
-seconds can choose an open exit. Honking can prompt that choice sooner. A confirms garage selection and no longer reverses.
+seconds can choose an open exit. Honking can prompt that choice sooner. Drivers wait outside a junction when a stopped queue leaves too little space for their whole vehicle. A driver stranded sideways across your path can also back up when there is room behind them.
 
 ## Architecture
 

@@ -6867,7 +6867,7 @@ export class World {
     // with it, so every test that passes one keeps working.
     const vehicle = this.game.vehicle
     const car = vehicle && vehicle.mesh
-    const player = car ? {
+    const player = car && !this.game.vehicleSelector?.ferry?.trip ? {
       x: car.position.x,
       z: car.position.z,
       heading: vehicle.heading,
@@ -8680,14 +8680,14 @@ export class World {
     return group
   }
 
-  buildBoat() {
+  buildBoat(passenger = false) {
     const group = new THREE.Group()
 
     const hullMat = new THREE.MeshStandardMaterial({
-      color: PALETTE.boatHull, roughness: 0.6, metalness: 0.1, flatShading: true
+      color: passenger ? 0xf5ead2 : PALETTE.boatHull, roughness: 0.6, metalness: 0.1, flatShading: true
     })
     const trimMat = new THREE.MeshStandardMaterial({
-      color: PALETTE.boatTrim, roughness: 0.7, flatShading: true
+      color: passenger ? 0xdf632e : PALETTE.boatTrim, roughness: 0.7, flatShading: true
     })
 
     const length = 13
@@ -8713,12 +8713,13 @@ export class World {
     this.registerNightLight(cabinMat, 1)
 
     const cabin = new THREE.Mesh(new THREE.BoxGeometry(beam * 0.7, 1.9, 3.4), hullMat)
+    if (passenger) cabin.scale.z = 1.8
     cabin.position.set(0, 2.5, -1.4)
     cabin.castShadow = true
     group.add(cabin)
 
     const glass = new THREE.Mesh(new THREE.BoxGeometry(beam * 0.72, 0.85, 0.12), cabinMat)
-    glass.position.set(0, 2.9, 0.34)
+    glass.position.set(0, 2.9, passenger ? 1.7 : 0.34)
     group.add(glass)
 
     // THE MAST, AND WHY IT IS SHORTER THAN IT WAS.

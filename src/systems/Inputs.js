@@ -535,12 +535,14 @@ export class Inputs {
       if (holdFired(before, this.pad.garageHeld, GARAGE_HOLD)) this.padUi.garage = true
     }
 
+    if (pressed.includes('ferry')) this.padUi.ferry = true
     if (pressed.includes('sound')) this.padUi.sound = true
   }
 
   /** What the pad has asked of the vehicle picker since last asked. Clears it. */
   consumePadMenu() {
-    const out = { step: this.padUi.step, confirm: this.padUi.confirm, garage: this.padUi.garage }
+    const out = { ferry: !!this.padUi.ferry, step: this.padUi.step, confirm: this.padUi.confirm, garage: this.padUi.garage }
+    this.padUi.ferry = false
     this.padUi.step = 0
     this.padUi.confirm = false
     this.padUi.garage = false

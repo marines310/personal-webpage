@@ -5143,6 +5143,61 @@ export function honkAtTraffic(network, vehicles, player) {
   return target
 }
 
+// A stopped driver stranded broadside can back out along their own lane.
+// Check the whole manoeuvre before starting, then check each step again in
+// case another vehicle uses the gap. The player retains room to drive past.
+function yieldAcrossPlayer(network, v, player, snapshot, obstacles, dt, now) {
+  if (!player || !Number.isFinite(player.heading)) return false
+  const reversing = v.backTo !== undefined
+  if (!reversing && (Math.abs(player.speed || 0) > 1 || v.speed > 0.3 ||
+      (v.stopped || 0) < (v.hornFor > 0 ? 0.5 : 6) || (v.nextYield || 0) > now ||
+      !['blocked', 'queue', 'queue ahead', 'giving way'].includes(v.why))) return false
+  const pos = trafficPosition(network, v)
+  const kind = player.kind || 'sedan'
+  const size = {length: player.length || TRAFFIC_LENGTHS[kind] || 4.4,
+                wide: player.wide || TRAFFIC_WIDTHS[kind] || 1.9}
+  const playerBox = vehicleBox(player, size)
+  const positionAt = at => trafficPosition(network, {...v, at})
+  const safe = where => !blocked(where, v, snapshot, obstacles) &&
+    !boxesOverlap(vehicleBox(where, v), playerBox)
+  if (!reversing) {
+    if (Math.hypot(player.x - pos.x, player.z - pos.z) > 22 ||
+        Math.abs(Math.sin(pos.heading - player.heading)) < 0.7) return false
+    // The rectangle sweeps from the player's nose to twelve metres ahead.
+    const reach = 12
+    const path = {...playerBox, halfLength: reach / 2}
+    path.x += path.fx * (playerBox.halfLength + reach / 2)
+    path.z += path.fz * (playerBox.halfLength + reach / 2)
+    if (!boxesOverlap(path, vehicleBox(pos, v))) return false
+    v.nextYield = now + 1
+    for (let back = 0.5; back <= v.length + 4 && v.at - back >= 0; back += 0.5) {
+      const where = positionAt(v.at - back)
+      if (!safe(where)) return false
+      if (!boxesOverlap(path, vehicleBox(where, v))) {
+        v.backTo = v.at - back
+        break
+      }
+    }
+    if (v.backTo === undefined) return false
+  }
+  const next = Math.max(v.backTo, v.at - 2 * dt)
+  if (!safe(positionAt(next))) {
+    delete v.backTo
+    v.nextYield = now + 2
+    return false
+  }
+  v.at = next
+  v.speed = 0
+  v.why = 'backing up'
+  v.waitingOn = null
+  if (next === v.backTo) {
+    delete v.backTo
+    v.yieldUntil = now + 3
+    v.nextYield = now + 12
+  }
+  return true
+}
+
 export function stepTraffic(network, vehicles, delta, elapsed, player = null,
                             incident = null) {
   const lanes = network.lanes
@@ -5455,6 +5510,9 @@ export function stepTraffic(network, vehicles, delta, elapsed, player = null,
       }
     }
 
+    if (yieldAcrossPlayer(network, v, player, snapshot, obstacles, delta, elapsed)) continue
+    if (v.yieldUntil > elapsed) { v.speed = 0; continue }
+
     let limit = v.cruise
     // Why it is going as slowly as it is. Costs a string assignment and has
     // already paid for itself twice: a system this stateful is very hard to
@@ -5546,7 +5604,8 @@ export function stepTraffic(network, vehicles, delta, elapsed, player = null,
       const exitIsOpen = index => {
         if (shutLanes.has(index) && !laneHolds(lanes[index], v)) return false
         const first = byLane.get(index)?.[0]
-        return !first || first.at > (v.length + first.length) / 2 + TRAFFIC_HEADWAY
+        return !first || (first.at > (v.length + first.length) / 2 + TRAFFIC_HEADWAY &&
+          !queueBlocksExit(lane, v, first))
       }
       if (!exitIsOpen(v.onward[0])) {
         const free = v.onward.findIndex(exitIsOpen)
@@ -5561,6 +5620,13 @@ export function stepTraffic(network, vehicles, delta, elapsed, player = null,
     if (toEnd < TRAFFIC_STOP_SIGHT) {
       for (const nextIndex of watching) {
         for (const other of byLane.get(nextIndex) || []) {
+          // A stationary queue can leave the entrance open but still leave
+          // the rear of a long vehicle across the path of crossing traffic.
+          if (!committed && queueBlocksExit(lane, v, other)) {
+            const gap = toStopLine - 0.4
+            hold(gap < 0.5 ? 0 : stopSpeed(gap, v), 'queue ahead')
+            if (v.why === 'queue ahead') v.waitingOn = other
+          }
           const entrance = (other.length + v.length) / 2 + 2
           if (other.at > entrance) continue
 
@@ -6604,6 +6670,15 @@ function blocked(where, v, snapshot, obstacles = null) {
  */
 function noseGap(lane, v) {
   return (lane.stopLine ?? lane.length) - v.at - v.length / 2
+}
+
+// Measure from the far edge of the junction patch to the rear bumper of
+// the queue. Only a settled queue needs this extra storage reservation.
+function queueBlocksExit(approach, vehicle, front) {
+  if (approach.stopLine === undefined || front.parking ||
+      !(front.dwell > 0 || front.stopped > 2)) return false
+  const farEdge = approach.length - approach.stopLine
+  return front.at - front.length / 2 < farEdge + vehicle.length + TRAFFIC_HEADWAY
 }
 
 /**
