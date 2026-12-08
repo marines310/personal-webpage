@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; frame-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>Shared research</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;color:#14343c;background:#f5f6f2}
+[hidden]{display:none!important}#notice{max-width:32rem;margin:20vh auto;padding:1.6rem}h1{font:normal 2rem Georgia;margin:0 0 .6rem}p{margin:0}
+#reader{height:100vh;height:100dvh;display:flex;flex-direction:column}
+#bar{padding:9px 4%;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid #d6e1de;background:#fcfcfa}
+#stamp{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#466567}
+#stamp:before{content:'';display:block;width:8px;height:8px;border-radius:50%;background:#1c8174}
+#bar nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#bar a,button{font:600 13px system-ui,sans-serif;color:#105b52;cursor:pointer;text-decoration:none;padding:8px 12px;border-radius:6px;border:1px solid #cadbd6;background:white}
+#bar a:hover,button:hover{background:#e4f2ec}#bar #db{background:#07685d;color:white;border-color:#07685d}#bar #db:hover{background:#104f48}
+iframe{flex:1;min-height:0;width:100%;border:none}#change{background:#fcebc9;padding:6px 4%;font-size:14px}
+@media(max-width:610px){#bar{gap:6px}#bar a{font-size:12px;padding:7px 10px}#stamp{font-size:12px}}
+</style>
+</head>
+<body>
+<main id="notice"><h1>Opening shared research…</h1><p id="message" role="status">Checking the link and loading the latest edition.</p><noscript>Enable JavaScript to open this page.</noscript></main>
+<div id="reader" hidden><div id="bar"><div id="stamp"></div><nav aria-label="Downloads"><a id="offline">Save offline page</a><a id="db">Download SQLite ↓</a></nav></div>
+<div id="change" hidden>A newer edition is available. <button id="reload">Load latest</button></div>
+<iframe title="Research database" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads" referrerpolicy="no-referrer"></iframe></div>
+<script type="application/json" id="recipient">{"kty":"EC","x":"b95OyjvZXXp7Sriugl3eXsQtePlDP4tc1QaK91YfdgQ","y":"YNzEP7r7uMCPtkIwVoXV4r52BW9ye6leVLXJPWgOhAw","crv":"P-256"}</script>
+<script type="module">
+const $=id=>document.getElementById(id),subtle=globalThis.crypto?.subtle
+const showError=(title,body)=>{document.querySelector('h1').textContent=title;$('message').textContent=body}
+function file(id,bytes,type,name){
+ const el=$(id)
+ el.download=name
+ el.href=URL.createObjectURL(new Blob([bytes],{type}))
+}
+async function openPage(){
+ const d=location.hash.slice(1)
+ if(!/^[\w-]{43}$/.test(d))return showError('Full link required','Use the complete private link, including the part after the # sign.')
+ if(!subtle||!globalThis.DecompressionStream)return showError('Browser update required','Open this link in a current version of Safari, Chrome, Firefox or Edge over HTTPS.')
+ let bytes,version
+ try{
+  const response=await fetch('edition.bin',{cache:'no-cache'})
+  if(!response.ok)throw Error()
+  bytes=new Uint8Array(await response.arrayBuffer())
+  version=response.headers.get('ETag')
+ }catch{return showError('Edition unavailable','Check your connection and reload the page.')}
+ let plain
+ try{
+  const alg={name:'ECDH',namedCurve:'P-256'}
+  const key=await subtle.importKey('jwk',{...JSON.parse($('recipient').textContent),d},alg,false,['deriveBits'])
+  const pub=await subtle.importKey('raw',bytes.slice(0,65),alg,false,[])
+  const bits=await subtle.deriveBits({name:'ECDH',public:pub},key,256)
+  const seed=await subtle.importKey('raw',bits,'HKDF',false,['deriveKey'])
+  const iv=bytes.slice(65,77)
+  const aes=await subtle.deriveKey({name:'HKDF',salt:iv,hash:'SHA-256',info:bytes.slice(0,65)},seed,{name:'AES-GCM',length:256},false,['decrypt'])
+  plain=await subtle.decrypt({name:'AES-GCM',iv},aes,bytes.slice(77))
+ }catch{return showError('Unable to unlock this page','Check the complete private link and try again.')}
+ const stream=new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))
+ const raw=new Uint8Array(await new Response(stream).arrayBuffer()),dec=new TextDecoder()
+ const end=raw.indexOf(10),meta=JSON.parse(dec.decode(raw.slice(0,end)))
+ const page=raw.slice(end+1,end+1+meta.size),db=raw.slice(end+1+meta.size)
+ if(dec.decode(db.slice(0,15))!=='SQLite format 3')throw Error()
+ document.title=meta.title
+ $('stamp').textContent='Updated '+meta.date+'  ·  '+meta.count+' profiles'
+ file('db',db,'application/vnd.sqlite3',meta.file+'.sqlite')
+ file('offline',page,'text/html;charset=utf-8',meta.file+'.html')
+ $('db').textContent='Download SQLite ↓  ·  '+(db.length/1048576).toFixed(2)+' MB'
+ const frame=document.querySelector('iframe')
+ frame.srcdoc=dec.decode(page)
+ $('notice').hidden=true
+ $('reader').hidden=false
+ if(new URL(location.href).searchParams.get('download')==='sqlite')$('db').click()
+ $('reload').onclick=()=>location.reload()
+ async function check(){
+  if(!version||document.hidden)return
+  try{let r=await fetch('edition.bin',{method:'HEAD',cache:'no-cache'});if(r.ok&&r.headers.get('ETag')&&r.headers.get('ETag')!==version)$('change').hidden=false}catch{}
+ }
+ setInterval(check,1800000)
+ document.addEventListener('visibilitychange',check)
+}
+window.addEventListener('hashchange',()=>location.reload())
+openPage().catch(()=>showError('Unable to load the edition','Reload the page to try again.'))
+</script>
+</body></html>
