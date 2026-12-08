@@ -18,7 +18,8 @@ if(fs.existsSync(out)&&fs.readFileSync(out).subarray(0,32).equals(fingerprint)){
  process.exit(0)
 }
 const data=JSON.parse(page.toString().split('<script>const D=')[1].split(';\nconst $=')[0])
-const ids=Object.fromEntries(data.reg.map(row=>[row[0],row.slice(1)]))
+if(data.permissions && data.reg.some(([id])=>/^L\d+$/.test(id)&&data.permissions[id]?.length!==5))throw Error('Incomplete permission fields')
+const ids=Object.fromEntries(data.reg.map(([code,...fields])=>[code,[...(data.permissions?.[code]??[]),...fields]]))
 if(!data.vm||data.vm.length<3||!data.assets.length||!ids.V01||!ids.V18||Object.keys(ids).length!==data.reg.length)throw Error('Incomplete or duplicate entries in map')
 execFileSync('python3',['-c',`
 import sys, json, zipfile, re, xml.etree.ElementTree as ET
@@ -39,7 +40,7 @@ for name in z.namelist():
   cells={re.sub('[0-9]+','',c.get('r')):value(c) for c in row.findall('{*}c')}
   key=cells.get('B','')
   if key in ids:
-   if [cells.get(k,'') for k in 'CDEFGH']!=ids[key]:raise ValueError('Workbook and map differ at '+key)
+   if [cells.get(chr(67+i),'') for i in range(len(ids[key]))]!=ids[key]:raise ValueError('Workbook and map differ at '+key)
    found.add(key)
 if found!=set(ids):raise ValueError('Missing register entries')
 `,book],{input:JSON.stringify(ids)})
